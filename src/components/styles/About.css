@@ -77,3 +77,7 @@
 .photo-badge{position:absolute;right:-14px;bottom:18px;padding:6px 12px;border-radius:8px;background:#eae5ec;
  color:#111;font-weight:700;font-size:12px;transform:translateZ(60px);box-shadow:0 10px 20px rgba(0,0,0,.4)}
 @media(max-width:768px){.photo-scene{width:160px}}
+.photo-scene{position:relative;width:260px;perspective:none}
+.face-model canvas{width:100%!important;height:auto!important;display:block}
+.photo-scene .photo-badge{transform:none;right:0}
+@media(max-width:768px){.photo-scene{width:210px}}
