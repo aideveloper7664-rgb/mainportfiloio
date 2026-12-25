@@ -5,6 +5,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { useLoading } from "../../context/LoadingProvider";
 import { setProgress } from "../Loading";
 import { setAllTimeline } from "../utils/GsapScroll";
+import { rigModel } from "./Rig";
 
 const CharacterModel = () => {
   const box = useRef<HTMLDivElement>(null);
@@ -39,12 +40,14 @@ const CharacterModel = () => {
     const progress = setProgress((v) => setLoading(v));
     let disposed = false;
     let spin = 0;
+    let bones: ReturnType<typeof rigModel> = null;
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load("/models/sunny.glb", (gltf) => {
       if (disposed) return;
       const model = gltf.scene;
       model.rotation.y = -Math.PI / 2; // face the camera
+      bones = rigModel(model);
       const bb = new THREE.Box3().setFromObject(model);
       const size = bb.getSize(new THREE.Vector3());
       const center = bb.getCenter(new THREE.Vector3());
@@ -81,8 +84,17 @@ const CharacterModel = () => {
         base += step;
         spin -= step;
       }
-      holder.rotation.y += (base + tx * 0.5 - holder.rotation.y) * 0.1;
-      holder.rotation.x += (ty * 0.1 - holder.rotation.x) * 0.1;
+      const t = performance.now() / 1000;
+      holder.rotation.y += (base + tx * 0.25 - holder.rotation.y) * 0.1;
+      if (bones) {
+        // head follows the mouse, body breathes and sways
+        bones.head.rotation.y += (tx * 0.5 - bones.head.rotation.y) * 0.1;
+        bones.head.rotation.z += (-ty * 0.25 - bones.head.rotation.z) * 0.1;
+        bones.neck.rotation.y = bones.head.rotation.y * 0.3;
+        bones.spine.rotation.z = Math.sin(t * 1.5) * 0.012;
+        bones.spine.scale.set(1 + Math.sin(t * 1.5) * 0.006, 1, 1 + Math.sin(t * 1.5) * 0.006);
+        bones.hips.rotation.x = Math.sin(t * 0.7) * 0.012;
+      }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
     };
