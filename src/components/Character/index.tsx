@@ -5,7 +5,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { useLoading } from "../../context/LoadingProvider";
 import { setProgress } from "../Loading";
 import { setAllTimeline } from "../utils/GsapScroll";
-import { rigModel } from "./Rig";
+import { rigModel, buildDesk } from "./Rig";
 
 const CharacterModel = () => {
   const box = useRef<HTMLDivElement>(null);
@@ -36,6 +36,8 @@ const CharacterModel = () => {
 
     const holder = new THREE.Group();
     scene.add(holder);
+    scene.add(buildDesk());
+    let seat = 0; // 0 = standing in, 1 = seated at desk
 
     const progress = setProgress((v) => setLoading(v));
     let disposed = false;
@@ -58,6 +60,7 @@ const CharacterModel = () => {
       progress.loaded().then(() => {
         setAllTimeline();
         spin = Math.PI * 2;
+        seat = 1;
       });
     });
 
@@ -85,15 +88,25 @@ const CharacterModel = () => {
         spin -= step;
       }
       const t = performance.now() / 1000;
-      holder.rotation.y += (base + tx * 0.25 - holder.rotation.y) * 0.1;
+      const p = Math.min(1, window.scrollY / Math.max(1, window.innerHeight));
+      const e = p * p * (3 - 2 * p);
+      // scroll: model slides to the right and turns toward the content, like the old character
+      holder.position.x += (e * 2.3 - holder.position.x) * 0.08;
+      holder.position.y += ((1 - seat) * -1.2 - holder.position.y) * 0.05;
+      holder.rotation.y += (base + tx * 0.2 - e * 0.45 - holder.rotation.y) * 0.1;
       if (bones) {
-        // head follows the mouse, body breathes and sways
+        const typing = Math.sin(t * 9) * 0.04 + Math.sin(t * 14.3) * 0.03;
+        const k = seat; // arms come up to the keyboard once seated
         bones.head.rotation.y += (tx * 0.5 - bones.head.rotation.y) * 0.1;
-        bones.head.rotation.z += (-ty * 0.25 - bones.head.rotation.z) * 0.1;
+        bones.head.rotation.z += (-ty * 0.2 + 0.08 - bones.head.rotation.z) * 0.1;
         bones.neck.rotation.y = bones.head.rotation.y * 0.3;
-        bones.spine.rotation.z = Math.sin(t * 1.5) * 0.012;
+        bones.spine.rotation.z = 0.04 * k + Math.sin(t * 1.5) * 0.01;
         bones.spine.scale.set(1 + Math.sin(t * 1.5) * 0.006, 1, 1 + Math.sin(t * 1.5) * 0.006);
-        bones.hips.rotation.x = Math.sin(t * 0.7) * 0.012;
+        bones.hips.rotation.x = Math.sin(t * 0.7) * 0.01;
+        bones.uaL.rotation.z += (0.32 * k + typing * 0.4 - bones.uaL.rotation.z) * 0.08;
+        bones.uaR.rotation.z += (0.32 * k - typing * 0.4 - bones.uaR.rotation.z) * 0.08;
+        bones.faL.rotation.z += (0.5 * k + typing - bones.faL.rotation.z) * 0.08;
+        bones.faR.rotation.z += (0.5 * k - typing - bones.faR.rotation.z) * 0.08;
       }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
